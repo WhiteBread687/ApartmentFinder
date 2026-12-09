@@ -13,77 +13,6 @@ const HOUSING_TYPES = [
   { id: '2', name: 'Duplex' }
 ]
 
-const PRESETS = [
-  {
-    id: 'exact',
-    label: '2-Bed Under $1,300',
-    values: {
-      city: 'Moscow',
-      state: 'ID',
-      maxRent: '1300',
-      minBeds: '2',
-      minSqft: '800',
-      amenityIds: [],
-      relaxEnabled: false,
-      rentOverage: '0',
-      sqftShortfall: '0',
-      allowRelatedHousing: false,
-      allowRelatedAmenities: false
-    }
-  },
-  {
-    id: 'rent',
-    label: 'Flexible Budget',
-    values: {
-      city: 'Moscow',
-      state: 'ID',
-      maxRent: '1200',
-      minBeds: '2',
-      minSqft: '',
-      amenityIds: [],
-      relaxEnabled: true,
-      rentOverage: '200',
-      sqftShortfall: '0',
-      allowRelatedHousing: false,
-      allowRelatedAmenities: false
-    }
-  },
-  {
-    id: 'tah',
-    label: 'Flexible Laundry',
-    values: {
-      city: 'Moscow',
-      state: 'ID',
-      maxRent: '1250',
-      minBeds: '2',
-      minSqft: '',
-      amenityIds: [1, 3],
-      relaxEnabled: true,
-      rentOverage: '0',
-      sqftShortfall: '0',
-      allowRelatedHousing: false,
-      allowRelatedAmenities: true
-    }
-  },
-  {
-    id: 'combined',
-    label: 'Best Nearby Matches',
-    values: {
-      city: 'Moscow',
-      state: 'ID',
-      maxRent: '1200',
-      minBeds: '2',
-      minSqft: '800',
-      amenityIds: [1, 3],
-      relaxEnabled: true,
-      rentOverage: '200',
-      sqftShortfall: '100',
-      allowRelatedHousing: false,
-      allowRelatedAmenities: true
-    }
-  }
-]
-
 function formatCloseMatchReason(rel) {
   if (rel.field === 'monthly_rent') {
     const diff = rel.actual - rel.requested
@@ -103,8 +32,6 @@ function formatCloseMatchReason(rel) {
 }
 
 function App() {
-  const [activePreset, setActivePreset] = useState('combined')
-
   // Search filters
   const [city, setCity] = useState('Moscow')
   const [state, setState] = useState('ID')
@@ -117,48 +44,18 @@ function App() {
   const [availableBy, setAvailableBy] = useState('')
   const [amenityIds, setAmenityIds] = useState([1, 3])
 
-  // Flexible search options
-  const [relaxEnabled, setRelaxEnabled] = useState(true)
-  const [rentOverage, setRentOverage] = useState('200')
-  const [sqftShortfall, setSqftShortfall] = useState('100')
-  const [allowRelatedHousing, setAllowRelatedHousing] = useState(false)
-  const [allowRelatedAmenities, setAllowRelatedAmenities] = useState(true)
-  const [limit, setLimit] = useState('10')
-
   // Results state
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   function toggleAmenity(id) {
-    setActivePreset(null)
     setAmenityIds(prev =>
       prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
     )
   }
 
-  function applyPreset(preset) {
-    const v = preset.values
-    setActivePreset(preset.id)
-    setCity(v.city ?? '')
-    setState(v.state ?? '')
-    setZip(v.zip ?? '')
-    setHousingTypeId(v.housingTypeId ?? '')
-    setMaxRent(v.maxRent ?? '')
-    setMinBeds(v.minBeds ?? '')
-    setMinBaths(v.minBaths ?? '')
-    setMinSqft(v.minSqft ?? '')
-    setAvailableBy(v.availableBy ?? '')
-    setAmenityIds(v.amenityIds ?? [])
-    setRelaxEnabled(v.relaxEnabled ?? false)
-    setRentOverage(v.rentOverage ?? '0')
-    setSqftShortfall(v.sqftShortfall ?? '0')
-    setAllowRelatedHousing(v.allowRelatedHousing ?? false)
-    setAllowRelatedAmenities(v.allowRelatedAmenities ?? false)
-    setLimit('10')
-  }
-
-  // Live search whenever any filter or flexible option changes
+  // Live search with automatic close-match fallback built in
   useEffect(() => {
     const controller = new AbortController()
 
@@ -180,20 +77,18 @@ function App() {
       }
 
       const relaxation = {
-        enabled: relaxEnabled,
-        rent_overage: rentOverage !== '' ? Number(rentOverage) : 0,
-        square_feet_shortfall: sqftShortfall !== '' ? Number(sqftShortfall) : 0,
-        allow_related_housing_types: allowRelatedHousing,
-        allow_related_amenities: allowRelatedAmenities
+        enabled: true,
+        rent_overage: 250,
+        square_feet_shortfall: 150,
+        allow_related_housing_types: true,
+        allow_related_amenities: true
       }
-
-      const parsedLimit = limit !== '' ? parseInt(limit, 10) : 10
 
       try {
         const res = await fetch('/api/apartments/search', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filters, relaxation, limit: parsedLimit }),
+          body: JSON.stringify({ filters, relaxation, limit: 10 }),
           signal: controller.signal
         })
         const json = await res.json()
@@ -229,13 +124,7 @@ function App() {
     minBaths,
     minSqft,
     availableBy,
-    amenityIds,
-    relaxEnabled,
-    rentOverage,
-    sqftShortfall,
-    allowRelatedHousing,
-    allowRelatedAmenities,
-    limit
+    amenityIds
   ])
 
   return (
@@ -252,24 +141,8 @@ function App() {
         </div>
       </header>
 
-      <div className="presets-bar">
-        <span className="presets-label">Popular Searches</span>
-        <div className="presets-group">
-          {PRESETS.map(p => (
-            <button
-              key={p.id}
-              type="button"
-              className={`preset-btn ${activePreset === p.id ? 'active' : ''}`}
-              onClick={() => applyPreset(p)}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="workspace-grid">
-        {/* Left colum */}
+        {/* Left column */}
         <form onSubmit={e => e.preventDefault()} className="controls-column">
           <div className="panel">
             <div className="panel-title-row">
@@ -322,7 +195,7 @@ function App() {
                   min="1"
                   value={maxRent}
                   onChange={e => setMaxRent(e.target.value)}
-                  placeholder="1200"
+                  placeholder="Any"
                 />
               </div>
               <div className="field">
@@ -332,7 +205,7 @@ function App() {
                   min="0"
                   value={minBeds}
                   onChange={e => setMinBeds(e.target.value)}
-                  placeholder="2"
+                  placeholder="Any"
                 />
               </div>
               <div className="field">
@@ -343,7 +216,7 @@ function App() {
                   step="0.5"
                   value={minBaths}
                   onChange={e => setMinBaths(e.target.value)}
-                  placeholder="1"
+                  placeholder="Any"
                 />
               </div>
               <div className="field">
@@ -353,7 +226,7 @@ function App() {
                   min="0"
                   value={minSqft}
                   onChange={e => setMinSqft(e.target.value)}
-                  placeholder="800"
+                  placeholder="Any"
                 />
               </div>
               <div className="field">
@@ -386,85 +259,9 @@ function App() {
               </div>
             </div>
           </div>
-
-          <div className="panel relaxation-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>Flexible Search</h2>
-                <p className="panel-desc">Show close matches if no exact listings are found</p>
-              </div>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={relaxEnabled}
-                  onChange={e => setRelaxEnabled(e.target.checked)}
-                />
-                <span className="slider" />
-              </label>
-            </div>
-
-            <div className={`relaxation-body ${!relaxEnabled ? 'disabled-area' : ''}`}>
-              <div className="input-grid">
-                <div className="field">
-                  <label>Budget Flex (+$)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    disabled={!relaxEnabled}
-                    value={rentOverage}
-                    onChange={e => setRentOverage(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label>Size Flex (-SqFt)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    disabled={!relaxEnabled}
-                    value={sqftShortfall}
-                    onChange={e => setSqftShortfall(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label>Max Results</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={limit}
-                    onChange={e => setLimit(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="chip-section">
-                <span className="field-section-label">Include Similar Options</span>
-                <div className="chip-row">
-                  <button
-                    type="button"
-                    disabled={!relaxEnabled}
-                    className={`toggle-chip tah ${allowRelatedHousing ? 'selected' : ''}`}
-                    onClick={() => setAllowRelatedHousing(prev => !prev)}
-                  >
-                    <span className="chip-check">{allowRelatedHousing ? '✓' : '+'}</span>
-                    Similar Home Types (Apartment / Duplex)
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!relaxEnabled}
-                    className={`toggle-chip tah ${allowRelatedAmenities ? 'selected' : ''}`}
-                    onClick={() => setAllowRelatedAmenities(prev => !prev)}
-                  >
-                    <span className="chip-check">{allowRelatedAmenities ? '✓' : '+'}</span>
-                    Similar Amenities (In-unit / Shared Laundry)
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
         </form>
 
-        {/* right colum */}
+        {/* Right column */}
         <section className="results-column">
           {error && <div className="error-box">{error}</div>}
 
@@ -503,8 +300,7 @@ function App() {
                 <div className="empty-state">
                   <h3>No Apartments Found</h3>
                   <p>
-                    Try turning on <strong>Flexible Search</strong> or widening your budget and size
-                    preferences.
+                    Try widening your budget, size, or location filters to see more available homes.
                   </p>
                 </div>
               ) : (
