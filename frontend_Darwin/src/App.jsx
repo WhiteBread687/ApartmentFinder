@@ -4,7 +4,14 @@ import './App.css'
 const AMENITY_OPTIONS = [
   { id: 1, name: 'In-unit laundry', group: 'Laundry' },
   { id: 2, name: 'Shared on-site laundry', group: 'Laundry' },
-  { id: 3, name: 'Dishwasher', group: 'Kitchen' }
+  { id: 3, name: 'Dishwasher', group: 'Kitchen' },
+  { id: 4, name: 'Microwave', group: 'Kitchen' },
+  { id: 5, name: 'Garbage disposal', group: 'Kitchen' },
+  { id: 6, name: 'AC', group: 'Climate control' },
+  { id: 7, name: 'Heating', group: 'Climate control' },
+  { id: 8, name: 'Covered parking', group: 'Parking' },
+  { id: 9, name: 'Pet friendly', group: 'Pet policy' },
+  { id: 10, name: 'Wheelchair accessible', group: 'Accessibility' }
 ]
 
 const HOUSING_TYPES = [
@@ -14,40 +21,27 @@ const HOUSING_TYPES = [
 ]
 
 function formatCloseMatchReason(rel) {
-  if (rel.field === 'monthly_rent') {
-    const diff = rel.actual - rel.requested
-    return `$${diff} over your $${rel.requested}/mo budget ($${rel.actual}/mo)`
-  }
-  if (rel.field === 'square_feet') {
-    const diff = rel.requested - rel.actual
-    return `${diff} sq ft smaller than your ${rel.requested} sq ft minimum (${rel.actual} sq ft)`
-  }
-  if (rel.field === 'housing_type_id') {
-    return 'Similar home type to what you selected'
-  }
-  if (rel.field === 'amenity_ids') {
-    return 'Includes a similar amenity (e.g. shared on-site laundry instead of in-unit)'
-  }
   return rel.explanation
 }
 
 function App() {
   // Search filters
-  const [city, setCity] = useState('Moscow')
-  const [state, setState] = useState('ID')
+  const [city, setCity] = useState('')
+  const [state, setState] = useState('')
   const [zip, setZip] = useState('')
   const [housingTypeId, setHousingTypeId] = useState('')
-  const [maxRent, setMaxRent] = useState('1200')
-  const [minBeds, setMinBeds] = useState('2')
+  const [maxRent, setMaxRent] = useState('')
+  const [minBeds, setMinBeds] = useState('')
   const [minBaths, setMinBaths] = useState('')
-  const [minSqft, setMinSqft] = useState('800')
+  const [minSqft, setMinSqft] = useState('')
   const [availableBy, setAvailableBy] = useState('')
-  const [amenityIds, setAmenityIds] = useState([1, 3])
+  const [amenityIds, setAmenityIds] = useState([])
 
   // Results state
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(10)
 
   function toggleAmenity(id) {
     setAmenityIds(prev =>
@@ -92,11 +86,13 @@ function App() {
           signal: controller.signal
         })
         const json = await res.json()
+        if (controller.signal.aborted) return
         if (!res.ok) {
           setError(json.error ? json.error.message : 'Something went wrong with your search.')
           setData(null)
         } else {
           setData(json)
+          setVisibleCount(10)
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
@@ -240,7 +236,7 @@ function App() {
             </div>
 
             <div className="chip-section">
-              <span className="field-section-label">Must-Have Amenities</span>
+              <span className="field-section-label">Preferred Amenities</span>
               <div className="chip-row">
                 {AMENITY_OPTIONS.map(a => {
                   const selected = amenityIds.includes(a.id)
@@ -305,11 +301,7 @@ function App() {
                 </div>
               ) : (
                 <div className="results-list">
-                  {data.results.map(unit => {
-                    const similarity = Math.max(
-                      0,
-                      Math.round((1 - unit.match.distance_score) * 100)
-                    )
+                  {data.results.slice(0, visibleCount).map(unit => {
                     return (
                       <article
                         key={unit.unit_id}
@@ -362,18 +354,6 @@ function App() {
                           </div>
                         </div>
 
-                        <div className="score-row">
-                          <div className="score-meta">
-                            <span>Match Score: <strong>{similarity}%</strong></span>
-                          </div>
-                          <div className="score-track">
-                            <div
-                              className={`score-fill ${unit.match.is_exact ? 'exact' : 'relaxed'}`}
-                              style={{ width: `${similarity}%` }}
-                            />
-                          </div>
-                        </div>
-
                         <div className="card-amenities">
                           {unit.amenities.length > 0 ? (
                             unit.amenities.map(a => (
@@ -399,6 +379,33 @@ function App() {
                       </article>
                     )
                   })}
+
+                  <div className="show-more-section" style={{ textAlign: 'center', padding: '16px 0' }}>
+                    <p className="muted-text" aria-live="polite">
+                      Showing {Math.min(visibleCount, data.results.length)} of {data.results.length} apartments
+                    </p>
+                    {visibleCount < data.results.length && (
+                      <button
+                        type="button"
+                        className="show-more-btn"
+                        disabled={loading}
+                        onClick={() => setVisibleCount(prev => Math.min(prev + 10, data.results.length))}
+                        style={{
+                          padding: '12px 28px',
+                          background: '#7c3aed',
+                          color: '#fff',
+                          border: '1px solid #8b5cf6',
+                          borderRadius: '10px',
+                          fontSize: '15px',
+                          fontWeight: 600,
+                          cursor: loading ? 'default' : 'pointer',
+                          opacity: loading ? 0.6 : 1
+                        }}
+                      >
+                        Show More Apartments
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </>

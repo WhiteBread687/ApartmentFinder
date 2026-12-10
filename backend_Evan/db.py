@@ -1,4 +1,3 @@
-"""One connection per query operation, always closed."""
 from contextlib import contextmanager
 from config import DB_CONFIG
 @contextmanager

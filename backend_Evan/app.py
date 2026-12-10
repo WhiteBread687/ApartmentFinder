@@ -1,4 +1,3 @@
-"""Run from backend_Evan: python -m flask --app app run --debug"""
 from flask import Flask,request,jsonify
 from werkzeug.exceptions import HTTPException
 from validation import validate,InvalidSearch
